@@ -1,0 +1,195 @@
+openapi: 3.0.3
+info:
+  title: Finecore Wallet Service
+  version: "1.0.0"
+  description: Fund a merchant wallet and initiate a payout, backed by a double-entry ledger.
+servers:
+  - url: http://localhost:8080
+paths:
+  /v1/wallets/{wallet_id}/fund:
+    post:
+      summary: Fund a wallet
+      parameters:
+        - {
+            name: wallet_id,
+            in: path,
+            required: true,
+            schema: { type: string },
+            example: wlt_demo,
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FundRequest" }
+            example:
+              {
+                idempotency_key: "evt_abc",
+                amount: 50000,
+                currency: "NGN",
+                description: "Order #4821",
+              }
+      responses:
+        "201":
+          {
+            description: Funded,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/FundResponse" } },
+              },
+          }
+        "400":
+          {
+            description: Invalid request,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Error" } },
+              },
+          }
+        "404":
+          {
+            description: Wallet not found,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Error" } },
+              },
+          }
+        "409":
+          {
+            description: Duplicate / conflict,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Error" } },
+              },
+          }
+        "422":
+          {
+            description: Business-rule violation,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Error" } },
+              },
+          }
+  /v1/wallets/{wallet_id}/payout:
+    post:
+      summary: Initiate a payout
+      parameters:
+        - {
+            name: wallet_id,
+            in: path,
+            required: true,
+            schema: { type: string },
+            example: wlt_demo,
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PayoutRequest" }
+            example:
+              {
+                idempotency_key: "merch_xyz",
+                amount: 25000,
+                currency: "NGN",
+                destination_bank: "044",
+                account_number: "0123456789",
+                description: "Weekly settlement",
+              }
+      responses:
+        "201":
+          {
+            description: Payout accepted,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/PayoutResponse" } },
+              },
+          }
+        "400":
+          {
+            description: Invalid request,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Error" } },
+              },
+          }
+        "404":
+          {
+            description: Wallet not found,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Error" } },
+              },
+          }
+        "409":
+          {
+            description: Duplicate / conflict,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Error" } },
+              },
+          }
+        "422":
+          {
+            description: Business-rule violation,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Error" } },
+              },
+          }
+components:
+  schemas:
+    FundRequest:
+      type: object
+      required: [idempotency_key, amount, currency]
+      properties:
+        idempotency_key: { type: string }
+        amount:
+          { type: integer, format: int64, description: Minor units (kobo) }
+        currency: { type: string, example: NGN }
+        description: { type: string }
+        confirm_duplicate: { type: boolean, default: false }
+    PayoutRequest:
+      type: object
+      required:
+        [idempotency_key, amount, currency, destination_bank, account_number]
+      properties:
+        idempotency_key: { type: string }
+        amount: { type: integer, format: int64 }
+        currency: { type: string, example: NGN }
+        destination_bank: { type: string, example: "044" }
+        account_number: { type: string, example: "0123456789" }
+        description: { type: string }
+        confirm_duplicate: { type: boolean, default: false }
+    FundResponse:
+      type: object
+      properties:
+        wallet_id: { type: string }
+        balance: { type: integer, format: int64 }
+        currency: { type: string }
+        transaction_id: { type: string }
+    PayoutResponse:
+      type: object
+      properties:
+        disbursement_id: { type: string }
+        wallet_id: { type: string }
+        balance: { type: integer, format: int64 }
+        currency: { type: string }
+        status: { type: string, example: pending }
+        transaction_id: { type: string }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
+        wallet_id: { type: string }
+        balance: { type: integer, format: int64 }
